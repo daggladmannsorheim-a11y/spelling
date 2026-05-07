@@ -1,0 +1,967 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spelling Trainer</title>
+
+<style>
+:root{
+  --bg:#f7f3e8;
+  --card:#fffdf7;
+  --ink:#111;
+  --muted:#555;
+  --line:#d8cdb8;
+  --accent:#ffd166;
+  --good:#0a8f3c;
+  --bad:#d62828;
+}
+
+*{box-sizing:border-box}
+
+body{
+  margin:0;
+  font-family:system-ui,Segoe UI,Arial,sans-serif;
+  background:
+    linear-gradient(rgba(255,255,255,.65),rgba(255,255,255,.65)),
+    repeating-linear-gradient(0deg,#f7f3e8 0,#f7f3e8 34px,#e7ddc9 35px);
+  color:var(--ink);
+}
+
+.wrap{
+  max-width:980px;
+  margin:auto;
+  padding:18px;
+}
+
+h1{
+  margin:0;
+  font-size:34px;
+}
+
+.card{
+  background:var(--card);
+  border:2px solid var(--line);
+  border-radius:22px;
+  padding:20px;
+  margin:16px 0;
+  box-shadow:0 8px 0 #d8cdb8;
+}
+
+.row{
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  align-items:center;
+}
+
+button,select,input,textarea{
+  font:inherit;
+  border-radius:14px;
+  border:2px solid #222;
+  padding:10px 14px;
+}
+
+button{
+  background:var(--accent);
+  color:#111;
+  font-weight:900;
+  cursor:pointer;
+}
+
+button.secondary{
+  background:#e0f4ff;
+}
+
+button.bad{
+  background:#ffadad;
+}
+
+input,select,textarea{
+  background:white;
+  color:#111;
+}
+
+textarea{
+  width:100%;
+  min-height:100px;
+}
+
+.bigword{
+  min-height:120px;
+  display:grid;
+  place-items:center;
+  font-size:44px;
+  font-weight:950;
+  background:#fff;
+  border:3px dashed #111;
+  border-radius:22px;
+  margin:16px 0;
+  text-align:center;
+  padding:16px;
+}
+
+.answer{
+  width:100%;
+  font-size:32px;
+  text-align:center;
+  font-weight:900;
+}
+
+.stats{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(130px,1fr));
+  gap:10px;
+}
+
+.stat{
+  background:#fff;
+  border:2px solid var(--line);
+  border-radius:16px;
+  padding:12px;
+}
+
+.stat b{
+  font-size:26px;
+}
+
+.good{color:var(--good)}
+.badtext{color:var(--bad)}
+.muted{color:var(--muted)}
+.hidden{display:none}
+
+table{
+  width:100%;
+  border-collapse:collapse;
+  margin-top:10px;
+  background:white;
+}
+
+td,th{
+  border-bottom:1px solid var(--line);
+  padding:8px;
+  text-align:left;
+}
+
+.mode{
+  padding:10px 12px;
+  border:2px solid #222;
+  border-radius:14px;
+  background:#fff;
+}
+</style>
+</head>
+
+<body>
+
+<div class="wrap">
+
+  <h1>Spelling Trainer</h1>
+
+  <p class="muted">
+    Memory training or dictation tests with speech.
+  </p>
+
+  <div class="card" id="setup">
+
+    <h2>Settings</h2>
+
+    <div class="row">
+
+      <label class="mode">
+        <input type="radio" name="mode" value="memory" checked>
+        Memory training
+      </label>
+
+      <label class="mode">
+        <input type="radio" name="mode" value="dictation">
+        Dictation
+      </label>
+
+    </div>
+
+    <br>
+
+    <div class="row">
+
+      <label>
+        Level:
+        <select id="level"></select>
+      </label>
+
+      <label id="timeWrap">
+        Display time:
+        <select id="time">
+          <option value="1">1 second</option>
+          <option value="3" selected>3 seconds</option>
+          <option value="5">5 seconds</option>
+          <option value="10">10 seconds</option>
+          <option value="custom">Custom</option>
+        </select>
+      </label>
+
+      <label id="customTimeWrap" class="hidden">
+        Seconds:
+        <input id="customTime" type="number" min="0.3" step="0.1" value="2">
+      </label>
+
+      <label>
+        Number of words:
+        <input id="count" type="number" min="1" max="100" value="10">
+      </label>
+
+    </div>
+
+    <div id="voiceBox" class="hidden">
+
+      <br>
+
+      <div class="row">
+
+        <label>
+          Voice:
+          <select id="voiceSelect"></select>
+        </label>
+
+        <label>
+          Speech speed:
+          <select id="rateSelect">
+            <option value="0.7">Very slow</option>
+            <option value="0.8" selected>Slow</option>
+            <option value="0.9">Normal</option>
+            <option value="1">Faster</option>
+          </select>
+        </label>
+
+        <button class="secondary" onclick="testVoice()">
+          Test voice
+        </button>
+
+      </div>
+
+    </div>
+
+    <p>
+      <button onclick="startGame()">Start</button>
+      <button class="secondary" onclick="toggleCustom()">Custom word list</button>
+    </p>
+
+    <div id="customBox" class="hidden">
+
+      <p class="muted">
+        Write one word per line.
+      </p>
+
+      <textarea id="customWords"></textarea>
+
+    </div>
+
+  </div>
+
+  <div class="card hidden" id="game">
+
+    <div class="stats">
+
+      <div class="stat">
+        Words<br>
+        <b id="progress">0/0</b>
+      </div>
+
+      <div class="stat">
+        Time<br>
+        <b id="timer">00:00</b>
+      </div>
+
+      <div class="stat">
+        Correct<br>
+        <b class="good" id="correct">0</b>
+      </div>
+
+      <div class="stat">
+        Wrong<br>
+        <b class="badtext" id="wrong">0</b>
+      </div>
+
+      <div class="stat">
+        Score<br>
+        <b id="score">0</b>
+      </div>
+
+    </div>
+
+    <div class="bigword" id="wordBox">
+      Ready?
+    </div>
+
+    <input
+      class="answer hidden"
+      id="answer"
+      autocomplete="off"
+      placeholder="Type here"
+    >
+
+    <p class="row">
+
+      <button id="checkBtn" class="hidden" onclick="checkAnswer()">
+        Check
+      </button>
+
+      <button id="repeatBtn" class="secondary hidden" onclick="speakCurrent()">
+        Hear again
+      </button>
+
+      <button id="showBtn" class="secondary" onclick="showAgain()">
+        Show word again
+      </button>
+
+      <button class="bad" onclick="endGame()">
+        Stop
+      </button>
+
+    </p>
+
+  </div>
+
+  <div class="card hidden" id="result">
+
+    <h2>Results</h2>
+
+    <div id="summary"></div>
+
+    <table id="resultTable"></table>
+
+    <p>
+      <button onclick="location.reload()">
+        Start over
+      </button>
+    </p>
+
+  </div>
+
+</div>
+
+<script>
+
+const levels = {
+
+  "Level 1 – Short easy words": [
+    "sun","car","house","mouse","food","book","train"
+  ],
+
+  "Level 2 – Easy words": [
+    "lamp","school","winter","summer","pencil","cat","dog"
+  ],
+
+  "Level 3 – Double consonants": [
+    "happy","little","rabbit","running","summer","better"
+  ],
+
+  "Level 4 – Medium words": [
+    "chocolate","kitchen","shirt","window","teacher","brother"
+  ],
+
+  "Level 5 – Harder words": [
+    "finger","money","wagon","thinking","weather","morning"
+  ],
+
+  "Level 6 – Silent letters": [
+    "write","knock","knee","thumb","hour","listen"
+  ],
+
+  "Level 7 – Common difficult words": [
+    "always","never","because","different","through",
+    "suddenly","available","necessary","interested"
+  ],
+
+  "Level 8 – Advanced": [
+    "curious","interesting","journalist","restaurant",
+    "discussion","situation","communication","concentration",
+    "probability","independent","complicated","attention"
+  ]
+
+};
+
+const sentenceBank = {
+
+  sun:[
+    "We saw a bright sun in the sky.",
+    "Emma drew a yellow sun."
+  ],
+
+  car:[
+    "Dad bought a new car.",
+    "We sat in a car while it rained."
+  ],
+
+  house:[
+    "There was a red house on the hill.",
+    "The family lived in a small house."
+  ],
+
+  mouse:[
+    "A little mouse ran under the table.",
+    "The cat watched a mouse."
+  ],
+
+  food:[
+    "We packed food for the trip.",
+    "After the game we ate food."
+  ],
+
+  book:[
+    "Liam found an exciting book.",
+    "She put a book in her bag."
+  ],
+
+  train:[
+    "We took a train to the city.",
+    "A train left the station."
+  ],
+
+  lamp:[
+    "There was a lamp on the table.",
+    "Grandma turned on a lamp."
+  ],
+
+  school:[
+    "The children walked to school.",
+    "We learned many things at school."
+  ],
+
+  winter:[
+    "We had a cold winter with snow.",
+    "Winter was long this year."
+  ],
+
+  summer:[
+    "We swam a lot during summer.",
+    "It was a warm summer."
+  ],
+
+  pencil:[
+    "Owen used a pencil to write.",
+    "There was a pencil on the desk."
+  ],
+
+  cat:[
+    "A black cat walked across the yard.",
+    "The cat slept by the window."
+  ],
+
+  dog:[
+    "We met a happy dog in the park.",
+    "The dog barked loudly."
+  ],
+
+  chocolate:[
+    "Mia ate chocolate for dessert.",
+    "I like chocolate very much."
+  ],
+
+  kitchen:[
+    "It smelled good in the kitchen.",
+    "The family gathered in the kitchen."
+  ],
+
+  curious:[
+    "Ava became curious about the old key.",
+    "The curious cat looked inside the box."
+  ],
+
+  interesting:[
+    "The teacher told an interesting story.",
+    "It was an interesting book."
+  ],
+
+  communication:[
+    "Good communication helps teamwork.",
+    "Communication between school and home is important."
+  ],
+
+  concentration:[
+    "The student needed concentration during the test.",
+    "Noise made concentration difficult."
+  ],
+
+  probability:[
+    "We learned about probability in math.",
+    "Probability shows how likely something is."
+  ],
+
+  attention:[
+    "The dog wanted attention.",
+    "The teacher got everyone's attention."
+  ]
+
+};
+
+let words=[];
+let current="";
+let currentSentence="";
+let index=0;
+let correct=0;
+let wrong=0;
+let score=0;
+let log=[];
+let showing=false;
+let mode="memory";
+
+let voices=[];
+let lockedVoice=null;
+
+let startTime=null;
+let timerInterval=null;
+let elapsedSeconds=0;
+
+const levelSelect=document.getElementById("level");
+
+Object.keys(levels).forEach(name=>{
+  const opt=document.createElement("option");
+  opt.value=name;
+  opt.textContent=name;
+  levelSelect.appendChild(opt);
+});
+
+document.querySelectorAll("input[name='mode']").forEach(radio=>{
+  radio.addEventListener("change",updateModeUI);
+});
+
+document.getElementById("time").addEventListener("change",()=>{
+  document.getElementById("customTimeWrap").classList.toggle(
+    "hidden",
+    document.getElementById("time").value!=="custom"
+  );
+});
+
+document.getElementById("answer").addEventListener("keydown",e=>{
+  if(e.key==="Enter") checkAnswer();
+});
+
+function updateModeUI(){
+
+  mode=document.querySelector("input[name='mode']:checked").value;
+
+  const dictation=mode==="dictation";
+
+  document.getElementById("voiceBox").classList.toggle("hidden",!dictation);
+
+  document.getElementById("timeWrap").classList.toggle("hidden",dictation);
+
+  document.getElementById("customTimeWrap").classList.add("hidden");
+
+  document.getElementById("showBtn").classList.toggle("hidden",dictation);
+
+  document.getElementById("repeatBtn").classList.toggle("hidden",!dictation);
+}
+
+function loadVoices(){
+
+  voices=speechSynthesis.getVoices();
+
+  const select=document.getElementById("voiceSelect");
+
+  select.innerHTML="";
+
+  voices.forEach(voice=>{
+    const opt=document.createElement("option");
+    opt.value=voices.indexOf(voice);
+    opt.textContent=`${voice.name} (${voice.lang})`;
+    select.appendChild(opt);
+  });
+}
+
+if("speechSynthesis" in window){
+  speechSynthesis.onvoiceschanged=loadVoices;
+  loadVoices();
+}
+
+function lockVoice(){
+
+  const select=document.getElementById("voiceSelect");
+
+  lockedVoice=voices[Number(select.value)] || null;
+}
+
+function toggleCustom(){
+  document.getElementById("customBox").classList.toggle("hidden");
+}
+
+function shuffle(arr){
+  return [...arr].sort(()=>Math.random()-0.5);
+}
+
+function getSeconds(){
+
+  const t=document.getElementById("time").value;
+
+  return t==="custom"
+    ? Number(document.getElementById("customTime").value)||2
+    : Number(t);
+}
+
+function startTimer(){
+
+  startTime=Date.now();
+
+  elapsedSeconds=0;
+
+  updateTimerDisplay();
+
+  timerInterval=setInterval(()=>{
+
+    elapsedSeconds=Math.floor((Date.now()-startTime)/1000);
+
+    updateTimerDisplay();
+
+  },250);
+}
+
+function stopTimer(){
+
+  if(timerInterval){
+    clearInterval(timerInterval);
+    timerInterval=null;
+  }
+
+  if(startTime){
+    elapsedSeconds=Math.max(
+      1,
+      Math.round((Date.now()-startTime)/1000)
+    );
+  }
+
+  updateTimerDisplay();
+}
+
+function updateTimerDisplay(){
+
+  const m=String(Math.floor(elapsedSeconds/60)).padStart(2,"0");
+  const s=String(elapsedSeconds%60).padStart(2,"0");
+
+  document.getElementById("timer").textContent=`${m}:${s}`;
+}
+
+function startGame(){
+
+  mode=document.querySelector("input[name='mode']:checked").value;
+
+  if(mode==="dictation") lockVoice();
+
+  const custom=document.getElementById("customWords").value
+    .split(/\n/)
+    .map(w=>w.trim())
+    .filter(Boolean);
+
+  const base=custom.length ? custom : levels[levelSelect.value];
+
+  const wanted=Number(document.getElementById("count").value)||10;
+
+  words=shuffle(base).slice(0,Math.min(wanted,base.length));
+
+  index=0;
+  correct=0;
+  wrong=0;
+  score=0;
+  log=[];
+
+  document.getElementById("setup").classList.add("hidden");
+
+  document.getElementById("game").classList.remove("hidden");
+
+  document.getElementById("result").classList.add("hidden");
+
+  updateStats();
+
+  startTimer();
+
+  nextWord();
+}
+
+function nextWord(){
+
+  if(index>=words.length){
+    endGame();
+    return;
+  }
+
+  current=words[index];
+
+  currentSentence=getSentence(current);
+
+  document.getElementById("progress").textContent=
+    `${index+1}/${words.length}`;
+
+  document.getElementById("answer").value="";
+
+  if(mode==="dictation"){
+
+    showing=false;
+
+    document.getElementById("wordBox").textContent="Dictation";
+
+    document.getElementById("answer").classList.remove("hidden");
+
+    document.getElementById("checkBtn").classList.remove("hidden");
+
+    document.getElementById("repeatBtn").classList.remove("hidden");
+
+    document.getElementById("showBtn").classList.add("hidden");
+
+    setTimeout(()=>speakCurrent(),400);
+
+    document.getElementById("answer").focus();
+
+    return;
+  }
+
+  showing=true;
+
+  document.getElementById("wordBox").textContent=current;
+
+  document.getElementById("answer").classList.add("hidden");
+
+  document.getElementById("checkBtn").classList.add("hidden");
+
+  document.getElementById("repeatBtn").classList.add("hidden");
+
+  document.getElementById("showBtn").classList.remove("hidden");
+
+  setTimeout(()=>hideWord(),getSeconds()*1000);
+}
+
+function getSentence(word){
+
+  const key=word.toLowerCase();
+
+  if(sentenceBank[key]){
+
+    const options=sentenceBank[key];
+
+    return options[Math.floor(Math.random()*options.length)];
+  }
+
+  return "";
+}
+
+function speakText(text,rate=null){
+
+  return new Promise(resolve=>{
+
+    if(!("speechSynthesis" in window)){
+      resolve();
+      return;
+    }
+
+    if(!text){
+      resolve();
+      return;
+    }
+
+    const utter=new SpeechSynthesisUtterance(text);
+
+    utter.lang="en-US";
+
+    utter.rate=rate ?? Number(document.getElementById("rateSelect").value);
+
+    utter.pitch=1;
+
+    if(lockedVoice) utter.voice=lockedVoice;
+
+    utter.onend=resolve;
+
+    utter.onerror=resolve;
+
+    speechSynthesis.speak(utter);
+
+  });
+}
+
+function pause(ms){
+  return new Promise(resolve=>setTimeout(resolve,ms));
+}
+
+async function speakCurrent(){
+
+  if(!("speechSynthesis" in window)) return;
+
+  speechSynthesis.cancel();
+
+  await speakText(currentSentence);
+
+  await pause(650);
+
+  await speakText(`Write ${current}.`,0.72);
+
+  await pause(550);
+
+  await speakText(current,0.68);
+}
+
+function testVoice(){
+
+  if("speechSynthesis" in window){
+    speechSynthesis.cancel();
+  }
+
+  lockVoice();
+
+  speakText(
+    "Mia ate chocolate for dessert. Write chocolate.",
+    0.78
+  );
+}
+
+function hideWord(){
+
+  showing=false;
+
+  document.getElementById("wordBox").textContent="Write the word";
+
+  document.getElementById("answer").classList.remove("hidden");
+
+  document.getElementById("checkBtn").classList.remove("hidden");
+
+  document.getElementById("answer").focus();
+}
+
+function showAgain(){
+
+  if(!current) return;
+
+  document.getElementById("wordBox").textContent=current;
+
+  document.getElementById("answer").classList.add("hidden");
+
+  document.getElementById("checkBtn").classList.add("hidden");
+
+  setTimeout(()=>hideWord(),getSeconds()*1000);
+}
+
+function normalize(s){
+  return s.trim().toLowerCase();
+}
+
+function checkAnswer(){
+
+  if(showing) return;
+
+  const answer=document.getElementById("answer").value;
+
+  const ok=normalize(answer)===normalize(current);
+
+  if(ok){
+    correct++;
+    score+=10;
+  }else{
+    wrong++;
+  }
+
+  log.push({
+    word:current,
+    sentence:currentSentence,
+    answer,
+    ok
+  });
+
+  index++;
+
+  updateStats();
+
+  nextWord();
+}
+
+function updateStats(){
+
+  document.getElementById("correct").textContent=correct;
+
+  document.getElementById("wrong").textContent=wrong;
+
+  document.getElementById("score").textContent=score;
+}
+
+function endGame(){
+
+  if("speechSynthesis" in window){
+    speechSynthesis.cancel();
+  }
+
+  stopTimer();
+
+  document.getElementById("game").classList.add("hidden");
+
+  document.getElementById("result").classList.remove("hidden");
+
+  const total=log.length;
+
+  const minutes=Math.max(elapsedSeconds/60,1/60);
+
+  const percent=total
+    ? Math.round((correct/total)*100)
+    : 0;
+
+  const correctPerMin=(correct/minutes).toFixed(1);
+
+  const wrongPerMin=(wrong/minutes).toFixed(1);
+
+  document.getElementById("summary").innerHTML=`
+    <p><b>${correct}</b> correct out of <b>${total}</b> words.</p>
+
+    <p>Wrong: <b>${wrong}</b>. Accuracy: <b>${percent}%</b>.</p>
+
+    <p>Time: <b>${formatTime(elapsedSeconds)}</b>.</p>
+
+    <p>Correct per minute: <b>${correctPerMin}</b>.</p>
+
+    <p>Wrong per minute: <b>${wrongPerMin}</b>.</p>
+  `;
+
+  let html=`
+    <tr>
+      <th>Word</th>
+      <th>Sentence</th>
+      <th>Your answer</th>
+      <th>Result</th>
+    </tr>
+  `;
+
+  log.forEach(item=>{
+
+    html+=`
+      <tr>
+        <td>${escapeHtml(item.word)}</td>
+        <td>${escapeHtml(item.sentence)}</td>
+        <td>${escapeHtml(item.answer || "—")}</td>
+        <td class="${item.ok ? "good" : "badtext"}">
+          ${item.ok ? "Correct" : "Wrong"}
+        </td>
+      </tr>
+    `;
+  });
+
+  document.getElementById("resultTable").innerHTML=html;
+}
+
+function formatTime(seconds){
+
+  const m=String(Math.floor(seconds/60)).padStart(2,"0");
+
+  const s=String(seconds%60).padStart(2,"0");
+
+  return `${m}:${s}`;
+}
+
+function escapeHtml(str){
+
+  return String(str)
+    .replaceAll("&","&amp;")
+    .replaceAll("<","&lt;")
+    .replaceAll(">","&gt;")
+    .replaceAll('"',"&quot;")
+    .replaceAll("'","&#039;");
+}
+
+updateModeUI();
+
+</script>
+</body>
+</html>
