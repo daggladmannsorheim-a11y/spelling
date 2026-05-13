@@ -78,6 +78,27 @@ td,th{border-bottom:1px solid var(--line);padding:8px;text-align:left}
   border-radius:14px;
   background:#fff;
 }
+.wordList{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-top:12px;
+}
+.wordPill{
+  background:#fff;
+  border:2px solid var(--line);
+  border-radius:999px;
+  padding:8px 12px;
+  font-weight:800;
+}
+.previewBox{
+  background:#fff;
+  border:2px dashed #222;
+  border-radius:18px;
+  padding:14px;
+  margin-top:14px;
+}
+.previewBox h3{margin:0 0 6px}
 </style>
 </head>
 
@@ -97,7 +118,13 @@ td,th{border-bottom:1px solid var(--line);padding:8px;text-align:left}
     <br>
 
     <div class="row">
-      <label>Level: <select id="level"></select></label>
+      <label>Level:
+        <select id="level"></select>
+      </label>
+
+      <label>Word group:
+        <select id="group"></select>
+      </label>
 
       <label id="timeWrap">Display time:
         <select id="time">
@@ -117,6 +144,12 @@ td,th{border-bottom:1px solid var(--line);padding:8px;text-align:left}
       <label>Number of words:
         <input id="count" type="number" min="1" max="100" value="10">
       </label>
+    </div>
+
+    <div class="previewBox">
+      <h3>Words in this group</h3>
+      <p class="muted" id="groupInfo"></p>
+      <div class="wordList" id="wordPreview"></div>
     </div>
 
     <div id="voiceBox" class="hidden">
@@ -145,7 +178,7 @@ td,th{border-bottom:1px solid var(--line);padding:8px;text-align:left}
     </p>
 
     <div id="customBox" class="hidden">
-      <p class="muted">Write one word per line.</p>
+      <p class="muted">Write one word per line. This overrides level and word group.</p>
       <textarea id="customWords"></textarea>
     </div>
   </div>
@@ -181,83 +214,463 @@ td,th{border-bottom:1px solid var(--line);padding:8px;text-align:left}
 
 <script>
 const levels = {
-  "Level 1 – Short easy words": ["sun","car","house","mouse","food","book","train"],
-  "Level 2 – Easy words": ["lamp","school","winter","summer","pencil","cat","dog"],
-  "Level 3 – Double consonants": ["happy","little","rabbit","running","better","letter"],
-  "Level 4 – Medium words": ["chocolate","kitchen","shirt","window","teacher","brother"],
-  "Level 5 – Harder words": ["finger","money","wagon","thinking","weather","morning"],
-  "Level 6 – Silent letters": ["write","knock","knee","thumb","hour","listen"],
-  "Level 7 – Common difficult words": ["always","never","because","different","through","suddenly","available","necessary","interested"],
-  "Level 8 – Advanced": ["curious","interesting","journalist","restaurant","discussion","situation","communication","concentration","probability","independent","complicated","attention"]
+  "Level 1 – Short easy words": {
+    "Group 1 – Short nouns": ["sun","car","dog","cat","book","cup","bed","hat","bag","pen"],
+    "Group 2 – More short nouns": ["box","bus","fish","ship","ball","hand","foot","tree","duck","cake"],
+    "Group 3 – Short action words": ["run","sit","hop","jump","kick","look","help","play","walk","read"],
+    "Group 4 – Short describing words": ["big","red","hot","cold","fast","slow","new","old","wet","dry"],
+    "Group 5 – Home and school": ["desk","door","lamp","chair","clock","floor","wall","paper","pencil","ruler"]
+  },
+
+  "Level 2 – Easy words": {
+    "Group 1 – Everyday words": ["school","winter","summer","garden","window","yellow","little","happy","family","table"],
+    "Group 2 – Animals": ["rabbit","monkey","tiger","horse","sheep","chicken","spider","donkey","kitten","puppy"],
+    "Group 3 – Food words": ["apple","banana","orange","carrot","potato","cheese","butter","bread","cookie","sugar"],
+    "Group 4 – Places": ["street","market","library","forest","beach","river","station","village","kitchen","garden"],
+    "Group 5 – School words": ["teacher","student","lesson","pencil","folder","answer","number","letter","reading","writing"]
+  },
+
+  "Level 3 – Double consonants": {
+    "Group 1 – Double consonants 1": ["happy","little","rabbit","better","letter","summer","dinner","yellow","funny","puppy"],
+    "Group 2 – Double consonants 2": ["running","sitting","hopping","shopping","swimming","planning","clapping","stopping","grabbing","dropping"],
+    "Group 3 – Double l": ["bell","hill","shell","smell","spell","still","small","fall","full","doll"],
+    "Group 4 – Double s": ["class","dress","grass","glass","press","cross","miss","kiss","less","mess"],
+    "Group 5 – Mixed double consonants": ["coffee","middle","pocket","button","kitten","daddy","mummy","silly","tunnel","supper"]
+  },
+
+  "Level 4 – Medium words": {
+    "Group 1 – Everyday medium words": ["chocolate","kitchen","window","teacher","brother","morning","weather","finger","money","wagon"],
+    "Group 2 – School and learning": ["question","sentence","practice","reading","spelling","subject","example","problem","answering","homework"],
+    "Group 3 – People and family": ["mother","father","sister","cousin","friendship","neighbour","visitor","children","grandma","grandpa"],
+    "Group 4 – Nature": ["mountain","country","flower","animal","weather","forest","river","island","morning","sunshine"],
+    "Group 5 – Actions": ["thinking","helping","playing","looking","talking","walking","carrying","building","drawing","cleaning"]
+  },
+
+  "Level 5 – Harder words": {
+    "Group 1 – Harder common words": ["because","different","always","never","through","suddenly","important","remember","together","between"],
+    "Group 2 – Tricky spelling": ["friend","enough","people","answer","minute","woman","women","country","early","learn"],
+    "Group 3 – Longer school words": ["exercise","language","paragraph","dictionary","mistake","correct","explain","describe","complete","compare"],
+    "Group 4 – Time and order": ["yesterday","tomorrow","afternoon","evening","calendar","birthday","holiday","weekend","before","afterwards"],
+    "Group 5 – More challenging words": ["beautiful","favourite","possible","probably","usually","special","careful","wonderful","terrible","difficult"]
+  },
+
+  "Level 6 – Silent letters": {
+    "Group 1 – Silent w/k/b/h": ["write","wrong","wrist","wrap","knife","knock","knee","thumb","lamb","hour"],
+    "Group 2 – Silent letters mixed": ["listen","castle","often","soften","honest","ghost","autumn","column","island","debt"],
+    "Group 3 – Silent gh": ["light","night","right","bright","flight","might","sight","high","though","bought"],
+    "Group 4 – Silent e": ["make","take","cake","name","time","home","stone","smile","drive","write"],
+    "Group 5 – More silent letters": ["climb","comb","doubt","half","calm","walk","talk","could","would","should"]
+  },
+
+  "Level 7 – Common difficult words": {
+    "Group 1 – Very common tricky words": ["always","because","different","through","suddenly","available","necessary","interested","enough","although"],
+    "Group 2 – School writing words": ["argument","opinion","evidence","example","sentence","paragraph","conclusion","question","explanation","description"],
+    "Group 3 – Confusing words": ["there","their","they're","where","wear","were","your","you're","which","witch"],
+    "Group 4 – Long common words": ["important","probably","remember","especially","actually","usually","finally","carefully","completely","seriously"],
+    "Group 5 – Hard everyday words": ["restaurant","medicine","business","calendar","February","Wednesday","favourite","surprise","promise","straight"]
+  },
+
+  "Level 8 – Advanced": {
+    "Group 1 – Advanced school words": ["curious","interesting","journalist","discussion","situation","attention","independent","complicated","concentration","communication"],
+    "Group 2 – Academic words": ["probability","experiment","observation","conclusion","hypothesis","research","evidence","analysis","strategy","method"],
+    "Group 3 – Society and media": ["journalist","newspaper","interview","headline","audience","argument","opinion","democracy","community","information"],
+    "Group 4 – Thinking words": ["independent","logical","critical","creative","accurate","reliable","relevant","specific","complex","abstract"],
+    "Group 5 – Very advanced words": ["responsibility","opportunity","environment","development","temperature","technology","organisation","conversation","imagination","explanation"]
+  }
 };
 
 const sentenceBank = {
-  sun:["We saw a bright sun in the sky.","Emma drew a yellow sun."],
-  car:["Dad bought a new car.","We sat in a car while it rained."],
-  house:["There was a red house on the hill.","The family lived in a small house."],
-  mouse:["A little mouse ran under the table.","The cat watched a mouse."],
-  food:["We packed food for the trip.","After the game we ate food."],
-  book:["Liam found an exciting book.","She put a book in her bag."],
-  train:["We took a train to the city.","A train left the station."],
+  sun:["The sun was bright in the sky.","We sat outside in the warm sun."],
+  car:["Dad parked the car by the house.","The red car drove down the road."],
+  dog:["The dog ran across the garden.","A small dog barked at the gate."],
+  cat:["The cat slept on the sofa.","A black cat walked across the yard."],
+  book:["She found a book in her bag.","He read a book before bedtime."],
+  cup:["There was a cup on the table.","I drank water from a blue cup."],
+  bed:["The child jumped into bed.","There was a blanket on the bed."],
+  hat:["He wore a hat in the rain.","The hat fell on the floor."],
+  bag:["She packed her bag for school.","The bag was heavy."],
+  pen:["I wrote my name with a pen.","The pen was on the desk."],
 
-  lamp:["There was a lamp on the table.","Grandma turned on a lamp."],
+  box:["The toy was inside the box.","He opened the box carefully."],
+  bus:["We took the bus to school.","The bus stopped near the library."],
+  fish:["A fish swam in the pond.","We saw a fish in the water."],
+  ship:["The ship sailed across the sea.","A big ship came into the harbour."],
+  ball:["The ball rolled under the chair.","She kicked the ball across the field."],
+  hand:["He raised his hand in class.","She held the pencil in her hand."],
+  foot:["He hurt his foot while playing.","One foot was in the water."],
+  tree:["A bird sat in the tree.","The tree was tall and green."],
+  duck:["A duck walked by the pond.","The duck swam across the water."],
+  cake:["Mum baked a cake for the party.","The cake tasted sweet."],
+
+  run:["The children like to run outside.","I can run fast across the field."],
+  sit:["Please sit on the chair.","The dog learned to sit."],
+  hop:["The rabbit can hop very quickly.","We had to hop over the line."],
+  jump:["She can jump over the rope.","The boy tried to jump high."],
+  kick:["He can kick the ball far.","Please do not kick the chair."],
+  look:["Look at the picture on the wall.","She had to look carefully."],
+  help:["Can you help me carry this?","The teacher came to help."],
+  play:["The children play after school.","We like to play in the garden."],
+  walk:["We walk to school every morning.","The family went for a walk."],
+  read:["I like to read funny stories.","She can read the sentence."],
+
+  big:["The dog was very big.","They saw a big house."],
+  red:["She wore a red jacket.","The apple was red."],
+  hot:["The soup was too hot.","It was a hot day in July."],
+  cold:["The water was cold.","He wore a coat because it was cold."],
+  fast:["The horse was very fast.","She ran fast to the door."],
+  slow:["The turtle was slow.","We had a slow walk home."],
+  new:["He got a new pencil.","The class had a new teacher."],
+  old:["The old chair made a sound.","They found an old book."],
+  wet:["His shoes were wet.","The grass was wet after the rain."],
+  dry:["The towel was dry.","The road was dry in the sun."],
+
+  desk:["The book was on the desk.","She cleaned her desk after school."],
+  door:["Please close the door.","Someone knocked on the door."],
+  lamp:["The lamp was on the table.","He turned on the lamp."],
+  chair:["She sat on a chair.","The chair stood by the window."],
+  clock:["The clock was on the wall.","I looked at the clock."],
+  floor:["The pencil fell on the floor.","They sat on the floor."],
+  wall:["There was a picture on the wall.","The ball hit the wall."],
+  paper:["She wrote the answer on paper.","There was paper on the desk."],
+  pencil:["He wrote with a pencil.","The pencil was sharp."],
+  ruler:["She used a ruler to draw a line.","The ruler was in his pencil case."],
+
   school:["The children walked to school.","We learned many things at school."],
-  winter:["We had a cold winter with snow.","It was a long winter."],
+  winter:["We had a cold winter with snow.","The lake froze in winter."],
   summer:["We swam a lot during summer.","It was a warm summer."],
-  pencil:["Owen used a pencil to write.","There was a pencil on the desk."],
-  cat:["A black cat walked across the yard.","The cat slept by the window."],
-  dog:["We met a happy dog in the park.","The dog barked loudly."],
-
-  happy:["The child felt happy after the game.","She gave him a happy smile."],
+  garden:["Flowers grew in the garden.","The children played in the garden."],
+  window:["The bird sat outside the window.","She opened the window in the morning."],
+  yellow:["He drew a yellow sun.","The yellow flower grew by the fence."],
   little:["A little bird sat on the fence.","He found a little stone by the road."],
+  happy:["The child felt happy after the game.","She gave him a happy smile."],
+  family:["The family ate dinner together.","Her family went to the beach."],
+  table:["The plates were on the table.","They sat around the table."],
+
   rabbit:["A rabbit jumped across the grass.","The rabbit hid under the bush."],
-  running:["The dog was running across the field.","Running made him tired."],
-  better:["She felt better after resting.","This pencil is better than the old one."],
+  monkey:["The monkey climbed the tree.","A monkey ate a banana."],
+  tiger:["The tiger walked through the grass.","The tiger had orange stripes."],
+  horse:["The horse ran across the field.","She gave the horse an apple."],
+  sheep:["The sheep stood on the hill.","A sheep ate grass by the fence."],
+  chicken:["The chicken walked across the yard.","A chicken pecked at the ground."],
+  spider:["A spider was in the corner.","The spider made a web."],
+  donkey:["The donkey carried a bag.","A donkey stood by the gate."],
+  kitten:["The kitten slept in a basket.","A small kitten played with string."],
+  puppy:["The puppy chased the ball.","A puppy slept under the chair."],
+
+  apple:["She ate an apple at lunch.","The apple fell from the tree."],
+  banana:["He peeled a banana.","The monkey wanted a banana."],
+  orange:["An orange was in her lunchbox.","He drank orange juice."],
+  carrot:["The rabbit ate a carrot.","She cut a carrot for dinner."],
+  potato:["We had potato with fish.","He washed a potato in the sink."],
+  cheese:["She put cheese on the bread.","The mouse found some cheese."],
+  butter:["He spread butter on the toast.","There was butter on the knife."],
+  bread:["They bought bread at the shop.","She ate bread with cheese."],
+  cookie:["He had a cookie after dinner.","The cookie was sweet."],
+  sugar:["She put sugar in the bowl.","There was sugar on the table."],
+
+  street:["The children crossed the street.","A bike stood in the street."],
+  market:["We bought fruit at the market.","The market was busy on Saturday."],
+  library:["She borrowed a book from the library.","The library was quiet."],
+  forest:["We walked through the forest.","The forest was dark and green."],
+  beach:["They played on the beach.","The beach was full of shells."],
+  river:["The river ran through the town.","We sat by the river."],
+  station:["The train left the station.","We waited at the station."],
+  village:["The village was small and quiet.","They lived in a village by the sea."],
+
+  teacher:["The teacher read a story aloud.","A teacher helped the class."],
+  student:["The student answered the question.","A student raised her hand."],
+  lesson:["The lesson started after lunch.","We had an English lesson."],
+  folder:["He put the paper in a folder.","The folder was in her bag."],
+  answer:["She wrote the answer carefully.","The answer was on the board."],
+  number:["Write the number on the line.","The number was easy to read."],
   letter:["He wrote a letter to his friend.","There was a letter on the table."],
+  reading:["Reading is easier with practice.","The class practised reading."],
+  writing:["Writing takes time and care.","The teacher checked his writing."],
+
+  better:["She felt better after resting.","This pencil is better than the old one."],
+  dinner:["We ate dinner at six o'clock.","The family made dinner together."],
+  funny:["The story was funny.","He made a funny face."],
+  running:["The dog was running across the field.","Running made him tired."],
+  sitting:["She was sitting by the window.","The cat was sitting on the chair."],
+  hopping:["The frog was hopping across the path.","The child was hopping on one foot."],
+  shopping:["We went shopping after school.","Mum was shopping for food."],
+  swimming:["The children were swimming in the pool.","Swimming is fun in summer."],
+  planning:["They were planning a party.","Planning helped the class finish on time."],
+  clapping:["The audience was clapping loudly.","The children were clapping after the song."],
+  stopping:["The bus was stopping at the station.","Stopping quickly was difficult."],
+  grabbing:["The baby was grabbing the toy.","He was grabbing his coat before leaving."],
+  dropping:["She was dropping coins into a jar.","The boy was dropping leaves on the path."],
+
+  bell:["The bell rang after lunch.","There was a bell by the door."],
+  hill:["They walked up the hill.","A sheep stood on the hill."],
+  shell:["She found a shell on the beach.","The shell was smooth and white."],
+  smell:["I could smell fresh bread.","The flower had a sweet smell."],
+  spell:["Can you spell your name?","She tried to spell the word."],
+  still:["The room was still and quiet.","Please stand still for a moment."],
+  small:["The mouse was small.","She found a small stone."],
+  fall:["Leaves fall from the tree.","He had a fall on the playground."],
+  full:["The glass was full of water.","Her bag was full of books."],
+  doll:["The doll was on the bed.","She played with a doll."],
+
+  class:["The class listened to the story.","Our class went to the library."],
+  dress:["She wore a blue dress.","The dress was clean."],
+  grass:["The grass was wet in the morning.","They sat on the grass."],
+  glass:["He drank water from a glass.","The glass was on the table."],
+  press:["Press the button to start.","She had to press hard."],
+  cross:["We cross the road carefully.","He drew a cross on the paper."],
+  miss:["I miss my old school.","Try not to miss the bus."],
+  kiss:["Mum gave the baby a kiss.","She blew a kiss goodbye."],
+  less:["He had less water than before.","Less noise made it easier to work."],
+  mess:["There was a mess on the floor.","Please clean up the mess."],
+
+  coffee:["Dad drank coffee in the kitchen.","The coffee was hot."],
+  middle:["The ball was in the middle.","She stood in the middle of the room."],
+  pocket:["He found a coin in his pocket.","The ticket was in her pocket."],
+  button:["Press the green button.","One button was missing from his shirt."],
+  daddy:["Daddy read a story at bedtime.","The child waved to daddy."],
+  mummy:["Mummy packed the lunchbox.","The baby smiled at mummy."],
+  silly:["The silly joke made us laugh.","He wore a silly hat."],
+  tunnel:["The train went through a tunnel.","The tunnel was dark."],
+  supper:["We had soup for supper.","Supper was ready at seven."],
 
   chocolate:["Mia ate chocolate for dessert.","I like chocolate very much."],
   kitchen:["It smelled good in the kitchen.","The family gathered in the kitchen."],
-  shirt:["He wore a blue shirt to school.","There was a clean shirt on the chair."],
-  window:["The bird sat outside the window.","She opened the window in the morning."],
-  teacher:["The teacher read a story aloud.","A teacher helped the class."],
   brother:["My brother plays football.","Her brother waited by the door."],
-
+  morning:["We left early in the morning.","The morning was quiet and bright."],
+  weather:["The weather changed during the day.","The weather was cold and windy."],
   finger:["She had paint on one finger.","He pointed with one finger."],
   money:["He saved money for a bike.","She found money in her pocket."],
   wagon:["The child pulled a wagon down the path.","A red wagon stood by the fence."],
+
+  question:["The teacher asked a question.","She answered the question correctly."],
+  sentence:["Write one sentence in your book.","The sentence was easy to read."],
+  practice:["Practice helps you get better.","We had spelling practice today."],
+  spelling:["Spelling can improve with practice.","The spelling test was on Friday."],
+  subject:["English is my favourite subject.","The subject today was science."],
+  example:["The teacher gave an example.","This example helped me understand."],
+  problem:["The problem was difficult.","He solved the problem with help."],
+  answering:["She was answering the question.","Answering carefully is important."],
+  homework:["He finished his homework after dinner.","The homework was in her folder."],
+
+  mother:["My mother made breakfast.","Her mother smiled at the baby."],
+  father:["His father drove the car.","My father likes reading."],
+  sister:["My sister is older than me.","Her sister plays the piano."],
+  cousin:["My cousin came to visit.","His cousin lives in another town."],
+  friendship:["Friendship is important.","Their friendship started at school."],
+  neighbour:["Our neighbour has a dog.","The neighbour waved from the garden."],
+  visitor:["A visitor came to the classroom.","The visitor sat by the door."],
+  children:["The children played outside.","The children listened to the story."],
+  grandma:["Grandma baked a cake.","I visited grandma on Sunday."],
+  grandpa:["Grandpa told a funny story.","We helped grandpa in the garden."],
+
+  mountain:["The mountain was covered in snow.","They climbed a tall mountain."],
+  country:["Norway is a cold country in winter.","She visited another country."],
+  flower:["A flower grew by the path.","She picked a yellow flower."],
+  animal:["The animal moved quietly.","A rabbit is an animal."],
+  island:["They lived on a small island.","The island was far from land."],
+  sunshine:["The garden was full of sunshine.","We played outside in the sunshine."],
+
   thinking:["He was thinking about the answer.","Thinking carefully helped her solve it."],
-  weather:["The weather changed during the day.","The weather was cold and windy."],
-  morning:["We left early in the morning.","The morning was quiet and bright."],
+  helping:["She was helping her friend.","Helping others is kind."],
+  playing:["The children were playing outside.","Playing football made him happy."],
+  looking:["She was looking for her book.","He was looking out the window."],
+  talking:["They were talking quietly.","Talking during the test was not allowed."],
+  walking:["We were walking to school.","Walking home took ten minutes."],
+  carrying:["He was carrying a heavy bag.","She was carrying the books."],
+  building:["They were building a tower.","The building was very tall."],
+  drawing:["She was drawing a cat.","Drawing pictures is fun."],
+  cleaning:["He was cleaning his desk.","Cleaning the room took time."],
+
+  because:["I stayed inside because it rained.","She smiled because she was happy."],
+  different:["They chose a different answer.","We had different colours on our jackets."],
+  always:["He always closes the door.","She always says thank you."],
+  never:["I never cross the road without looking.","He had never seen so much snow."],
+  through:["We walked through the forest.","The light came through the window."],
+  suddenly:["Suddenly it started to rain.","Suddenly we heard a sound."],
+  important:["It is important to listen carefully.","Reading is important at school."],
+  remember:["Please remember your homework.","I remember the story."],
+  together:["We worked together in class.","The family ate together."],
+  between:["The ball was between two chairs.","She sat between her friends."],
+
+  friend:["My friend came to play.","She helped her friend."],
+  enough:["There was enough food for everyone.","He was tall enough to reach."],
+  people:["Many people waited for the bus.","People walked through the town."],
+  minute:["Wait one minute, please.","The game lasted one minute."],
+  woman:["The woman opened the door.","A woman walked her dog."],
+  women:["Two women talked by the gate.","The women carried shopping bags."],
+  early:["We arrived early at school.","She woke up early."],
+  learn:["We learn new words every week.","Children learn by practising."],
+
+  exercise:["This exercise was about spelling.","The teacher gave us an exercise."],
+  language:["English is a language.","We learn language by using it."],
+  paragraph:["Write one paragraph about your weekend.","The paragraph had five sentences."],
+  dictionary:["She looked up the word in a dictionary.","The dictionary was on the shelf."],
+  mistake:["He made one small mistake.","A mistake can help you learn."],
+  correct:["The answer was correct.","Please correct the sentence."],
+  explain:["Can you explain your answer?","The teacher will explain the task."],
+  describe:["Describe the picture in English.","She tried to describe the animal."],
+  complete:["Please complete the sentence.","The task was complete."],
+  compare:["We compare the two pictures.","Compare your answer with mine."],
+
+  yesterday:["Yesterday we played football.","I finished the book yesterday."],
+  tomorrow:["Tomorrow we will visit grandma.","The test is tomorrow."],
+  afternoon:["We played outside in the afternoon.","The afternoon was warm."],
+  evening:["We watched a film in the evening.","The evening was quiet."],
+  calendar:["The calendar was on the wall.","She wrote the date on the calendar."],
+  birthday:["His birthday is in March.","She had a birthday party."],
+  holiday:["We went on holiday by the sea.","The holiday lasted one week."],
+  weekend:["The weekend starts on Saturday.","We visited family at the weekend."],
+  before:["Wash your hands before dinner.","He looked before crossing the road."],
+  afterwards:["We had lunch and played afterwards.","She cleaned the table afterwards."],
+
+  beautiful:["The garden was beautiful.","She drew a beautiful picture."],
+  favourite:["My favourite colour is blue.","This is her favourite book."],
+  possible:["It is possible to finish today.","Is it possible to try again?"],
+  probably:["It will probably rain later.","He will probably come soon."],
+  usually:["We usually eat lunch at noon.","She usually walks to school."],
+  special:["Today was a special day.","He got a special present."],
+  careful:["Be careful with the glass.","She was careful when crossing the road."],
+  wonderful:["We had a wonderful day.","The music sounded wonderful."],
+  terrible:["The weather was terrible.","He had a terrible headache."],
+  difficult:["The question was difficult.","Spelling can be difficult at first."],
 
   write:["Please write your name at the top.","I will write the answer now."],
+  wrong:["The answer was wrong.","He took the wrong bus."],
+  wrist:["She wore a watch on her wrist.","He hurt his wrist."],
+  wrap:["She will wrap the present.","Please wrap the sandwich in paper."],
+  knife:["Use a knife carefully.","The knife was on the table."],
   knock:["I heard a knock on the door.","Please knock before you enter."],
   knee:["He hurt his knee during the game.","She had a bandage on her knee."],
   thumb:["He held up his thumb.","She hurt her thumb while playing."],
+  lamb:["A little lamb stood by the sheep.","The lamb followed its mother."],
   hour:["We waited for one hour.","The lesson lasted one hour."],
-  listen:["Please listen carefully.","The class had to listen to the story."],
 
-  always:["He always closes the door.","She always says thank you."],
-  never:["I never cross the road without looking.","He had never seen so much snow."],
-  because:["I stayed inside because it rained.","She smiled because she was happy."],
-  different:["They chose a different answer.","We had different colors on our jackets."],
-  through:["We walked through the forest.","The light came through the window."],
-  suddenly:["Suddenly it started to rain.","Suddenly we heard a sound."],
+  listen:["Please listen carefully.","The class had to listen to the story."],
+  castle:["The old castle stood on a hill.","We visited a castle in Scotland."],
+  often:["We often read after lunch.","She often walks to school."],
+  soften:["Warm water can soften the butter.","The rain will soften the ground."],
+  honest:["He gave an honest answer.","It is important to be honest."],
+  ghost:["The story had a friendly ghost.","The ghost made a funny noise."],
+  autumn:["Leaves fall in autumn.","Autumn can be cold and windy."],
+  column:["Write the numbers in one column.","The column was on the left side."],
+  debt:["He paid the debt slowly.","The word debt has a silent letter."],
+
+  light:["The light came through the window.","Please turn on the light."],
+  night:["It was dark at night.","The stars came out at night."],
+  right:["Turn right at the corner.","Her answer was right."],
+  bright:["The room was bright and warm.","She wore a bright yellow coat."],
+  flight:["The flight left in the morning.","Their flight was delayed."],
+  might:["It might rain today.","He might come after school."],
+  sight:["The mountains were a beautiful sight.","The dog disappeared from sight."],
+  high:["The bird flew high in the sky.","The shelf was too high."],
+  though:["It was cold though the sun was out.","He smiled though he was tired."],
+  bought:["She bought a new book.","He bought apples at the market."],
+
+  make:["We will make a cake.","Please make your bed."],
+  take:["Take your book with you.","She will take the bus."],
+  name:["Write your name on the paper.","His name was on the list."],
+  time:["What time is it?","We need more time."],
+  home:["They went home after school.","Her home was near the park."],
+  stone:["He found a stone by the river.","The stone was smooth."],
+  smile:["She gave a big smile.","His smile made us happy."],
+  drive:["Mum will drive us to school.","They drive past the lake."],
+
+  climb:["They climb the hill after lunch.","He tried to climb the tree."],
+  comb:["She used a comb for her hair.","The comb was in the drawer."],
+  doubt:["I doubt it will snow today.","There was no doubt about the answer."],
+  half:["He ate half the cake.","Half the class was outside."],
+  calm:["The sea was calm.","Try to stay calm."],
+  talk:["We can talk after class.","Please talk quietly."],
+  could:["She could hear the music.","Could you help me?"],
+  would:["I would like some water.","He would help if he could."],
+  should:["You should wear a coat.","We should listen carefully."],
+
   available:["The book was available at the library.","The teacher was available after class."],
   necessary:["It was necessary to bring warm clothes.","Sometimes practice is necessary."],
   interested:["He was interested in dinosaurs.","She became interested in the experiment."],
+  although:["Although it rained, we went outside.","Although he was tired, he finished the task."],
+
+  argument:["She gave a strong argument.","The argument was about school rules."],
+  opinion:["In my opinion, the book was funny.","Everyone had an opinion about the film."],
+  evidence:["The scientist looked for evidence.","Use evidence to support your answer."],
+  conclusion:["She wrote a conclusion at the end.","The conclusion was clear."],
+  explanation:["His explanation helped the class.","She gave a short explanation."],
+  description:["The description matched the picture.","Write a description of the animal."],
+
+  there:["There is a book on the table.","There were three birds in the tree."],
+  their:["Their house is near the school.","The children packed their bags."],
+  "they're":["They're going to the park.","They're ready for the lesson."],
+  where:["Where is your pencil?","I know where the book is."],
+  wear:["You should wear a coat.","She will wear her red dress."],
+  were:["They were happy after the game.","We were at school yesterday."],
+  your:["Please write your name.","Your bag is on the chair."],
+  "you're":["You're doing very well.","You're next in line."],
+  which:["Which book do you want?","Tell me which answer is correct."],
+  witch:["The witch flew on a broom.","The story had a kind witch."],
+
+  especially:["I like fruit, especially apples.","The room was cold, especially at night."],
+  actually:["I actually finished the book.","That answer is actually correct."],
+  finally:["She finally found her keys.","The bus finally arrived."],
+  carefully:["He walked carefully on the ice.","Read the question carefully."],
+  completely:["The box was completely empty.","She completely understood the task."],
+  seriously:["He looked seriously at the question.","Please take this seriously."],
+
+  restaurant:["The family ate at a restaurant.","We found a restaurant near the sea."],
+  medicine:["She took medicine when she was ill.","The medicine was on the shelf."],
+  business:["His parents own a small business.","The business opened early."],
+  February:["February is the shortest month.","Her birthday is in February."],
+  Wednesday:["Wednesday comes after Tuesday.","We have music on Wednesday."],
+  surprise:["The party was a surprise.","She had a surprise in her bag."],
+  promise:["He made a promise to help.","Please keep your promise."],
+  straight:["Walk straight to the door.","She drew a straight line."],
 
   curious:["Ava became curious about the old key.","The curious cat looked inside the box."],
   interesting:["The teacher told an interesting story.","It was an interesting book."],
   journalist:["A journalist interviewed the students.","A journalist wrote about the case."],
-  restaurant:["The family ate at a restaurant.","We found a restaurant near the sea."],
   discussion:["We had a discussion about fairness.","There was a good discussion in class."],
   situation:["It was a difficult situation.","She was in a new situation."],
-  communication:["Good communication helps teamwork.","Communication between school and home is important."],
-  concentration:["The student needed concentration during the test.","Noise made concentration difficult."],
-  probability:["We learned about probability in math.","Probability shows how likely something is."],
+  attention:["The dog wanted attention.","The teacher got everyone's attention."],
   independent:["She wanted to be independent.","The newspaper should be independent."],
   complicated:["The task was complicated.","The explanation became complicated."],
-  attention:["The dog wanted attention.","The teacher got everyone's attention."]
+  concentration:["The student needed concentration during the test.","Noise made concentration difficult."],
+  communication:["Good communication helps teamwork.","Communication between school and home is important."],
+
+  probability:["We learned about probability in math.","Probability shows how likely something is."],
+  experiment:["The class did an experiment.","The experiment gave a clear result."],
+  observation:["She made an observation about the plant.","The observation was written in her book."],
+  hypothesis:["The student made a hypothesis.","A hypothesis is a smart guess."],
+  research:["The research took many years.","She did research for her project."],
+  analysis:["The analysis helped explain the result.","His analysis was detailed."],
+  strategy:["She used a good strategy.","A strategy can help you solve a problem."],
+  method:["This method helped the class learn.","The teacher showed a new method."],
+
+  newspaper:["The newspaper arrived in the morning.","He read the newspaper at breakfast."],
+  interview:["The interview was on the radio.","She had an interview with the journalist."],
+  headline:["The headline was easy to read.","The headline was on the front page."],
+  audience:["The audience listened quietly.","The audience clapped after the song."],
+  democracy:["Democracy gives people a voice.","They learned about democracy at school."],
+  community:["The community helped clean the park.","Our school is part of the community."],
+  information:["The website had useful information.","She found information in the book."],
+
+  logical:["His answer was logical.","A logical plan can help."],
+  critical:["Critical thinking is important.","She asked a critical question."],
+  creative:["The creative student drew a new design.","Creative ideas can be useful."],
+  accurate:["The answer was accurate.","An accurate map is helpful."],
+  reliable:["The source was reliable.","A reliable friend keeps a promise."],
+  relevant:["The example was relevant.","Use relevant information in your answer."],
+  specific:["Please give a specific example.","The question was very specific."],
+  complex:["The problem was complex.","A complex task can take time."],
+  abstract:["The idea was abstract.","Abstract words can be hard to explain."],
+
+  responsibility:["She took responsibility for the group.","Responsibility means doing your part."],
+  opportunity:["He had an opportunity to try again.","The trip was a great opportunity."],
+  environment:["We must care for the environment.","The classroom environment was calm."],
+  development:["The development took many years.","Reading development is important."],
+  temperature:["The temperature was low in the morning.","We measured the temperature outside."],
+  technology:["Technology can help us learn.","The school bought new technology."],
+  organisation:["The organisation helped many children.","Good organisation makes work easier."],
+  conversation:["They had a conversation after class.","A good conversation needs listening."],
+  imagination:["The story showed great imagination.","Children often have strong imagination."]
 };
 
 let words=[], current="", currentSentence="", index=0, correct=0, wrong=0, score=0, log=[], showing=false;
@@ -265,13 +678,51 @@ let mode="memory", voices=[], englishVoices=[], lockedVoice=null;
 let startTime=null, timerInterval=null, elapsedSeconds=0;
 
 const levelSelect=document.getElementById("level");
+const groupSelect=document.getElementById("group");
 
-Object.keys(levels).forEach(name=>{
+Object.keys(levels).forEach(levelName=>{
   const opt=document.createElement("option");
-  opt.value=name;
-  opt.textContent=name;
+  opt.value=levelName;
+  opt.textContent=levelName;
   levelSelect.appendChild(opt);
 });
+
+levelSelect.addEventListener("change",updateGroups);
+groupSelect.addEventListener("change",updateWordPreview);
+
+function updateGroups(){
+  groupSelect.innerHTML="";
+  const groups=levels[levelSelect.value];
+
+  Object.keys(groups).forEach(groupName=>{
+    const opt=document.createElement("option");
+    opt.value=groupName;
+    opt.textContent=groupName;
+    groupSelect.appendChild(opt);
+  });
+
+  updateWordPreview();
+}
+
+function updateWordPreview(){
+  const groupWords=getSelectedWords();
+
+  document.getElementById("groupInfo").textContent =
+    `${groupWords.length} words. The teacher can see the exact words before starting.`;
+
+  document.getElementById("wordPreview").innerHTML = groupWords
+    .map(w=>`<span class="wordPill">${escapeHtml(w)}</span>`)
+    .join("");
+
+  document.getElementById("count").max=groupWords.length;
+  document.getElementById("count").value=Math.min(10,groupWords.length);
+}
+
+function getSelectedWords(){
+  const levelName=levelSelect.value;
+  const groupName=groupSelect.value;
+  return levels[levelName][groupName] || [];
+}
 
 document.querySelectorAll("input[name='mode']").forEach(radio=>{
   radio.addEventListener("change",updateModeUI);
@@ -391,7 +842,7 @@ function startGame(){
     .map(w=>w.trim())
     .filter(Boolean);
 
-  const base=custom.length ? custom : levels[levelSelect.value];
+  const base=custom.length ? custom : getSelectedWords();
   const wanted=Number(document.getElementById("count").value)||10;
 
   words=shuffle(base).slice(0,Math.min(wanted,base.length));
@@ -450,13 +901,13 @@ function nextWord(){
 
 function getSentence(word){
   const key=word.toLowerCase();
+  const options=sentenceBank[key];
 
-  if(sentenceBank[key]){
-    const options=sentenceBank[key];
+  if(options && options.length){
     return options[Math.floor(Math.random()*options.length)];
   }
 
-  return "";
+  return `The word is ${word}.`;
 }
 
 function speakText(text,rate=null){
@@ -625,6 +1076,7 @@ function escapeHtml(str){
     .replaceAll("'","&#039;");
 }
 
+updateGroups();
 updateModeUI();
 </script>
 </body>
